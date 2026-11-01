@@ -135,6 +135,19 @@ Para publicar, o Google pede uma página inicial e uma política de privacidade.
 
 ---
 
+## Bônus: tema "Projetinhos Neon" para o YouTube Music Desktop
+
+Na pasta [`temas/`](temas/) tem o **`projetinhos-neon.css`**: fundo azul-marinho com luzes animadas, vidro fosco,
+capas arredondadas e barra de progresso em degradê azul→ciano.
+
+1. No YouTube Music Desktop: **Opções → Ajustes visuais → Temas** → importe o `projetinhos-neon.css`.
+   (Se já tiver outro tema ativo, remova antes. Dois temas juntos brigam entre si.)
+2. Feche o app por completo (ícone perto do relógio → Sair) e abra de novo.
+
+Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (mude aqui)"**).
+
+---
+
 ## Problemas comuns
 
 | Problema | O que fazer |
