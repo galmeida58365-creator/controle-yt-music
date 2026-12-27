@@ -19,7 +19,7 @@ ELECTRON = os.path.join(FERR, "electron-45.8.2")
 DIST = os.path.join(APP, "dist")
 PASTA = os.path.join(DIST, "SolarMusic")
 VERSAO = json.load(open(os.path.join(APP, "package.json"), encoding="utf-8"))["version"]
-ARQUIVOS = ["package.json", "main.js", "player.js", "extras.js", "cor.js", "servidor.js", "pagina.html", "tema.css", "neon-extra.css",
+ARQUIVOS = ["package.json", "main.js", "player.js", "extras.js", "cor.js", "discord.js", "servidor.js", "pagina.html", "tema.css", "neon-extra.css",
             "ajustes.css", "icone.ico", "icone.png", "casca", "qrcode", "barra"]
 
 
