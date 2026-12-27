@@ -4,6 +4,10 @@ oauth_client.json
 browser_auth.txt
 headers_*.txt
 
+# ===== Letras que você colou no app (ficam só no seu PC) =====
+letras_salvas.json
+letras_salvas.json.tmp
+
 # ===== Python =====
 .venv/
 __pycache__/
@@ -19,3 +23,10 @@ app-android/app/build/
 *.aab
 *.jks
 *.keystore
+
+# ===== Nintendo Switch =====
+app-switch/build/
+*.nro
+*.nacp
+*.elf
+*.map
