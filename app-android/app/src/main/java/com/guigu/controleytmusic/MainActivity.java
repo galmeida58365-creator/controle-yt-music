@@ -22,6 +22,14 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.mlkit.vision.barcode.common.Barcode;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
 
@@ -30,6 +38,8 @@ public class MainActivity extends Activity {
     private static final String ENDERECO_PADRAO = "192.168.100.49:5000";
     private static final int PORTA_PADRAO = 5000;
     private static final int COR_FUNDO = 0xFF121212;
+    private static final Pattern ENDERECO_QR =
+            Pattern.compile("http://(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3}):(\\d{1,5})/?");
 
     private WebView webView;
     private LinearLayout telaErro;
@@ -83,8 +93,9 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError erro) {
                 if (req.isForMainFrame()) {
                     mostrarErro("Não consegui conectar em\n" + urlSalva()
-                            + "\n\nVerifique se o servidor está rodando no PC"
-                            + " e se o celular está no mesmo Wi-Fi.");
+                            + "\n\nConfira se o SolarMusic está aberto no PC"
+                            + " e se o celular está no mesmo Wi-Fi.\n\n"
+                            + "Se o endereço do PC mudou, é só escanear o QR code de novo.");
                 }
             }
         });
@@ -240,6 +251,11 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(24);
         tela.addView(tentar, lp);
 
+        Button escanear = new Button(this);
+        escanear.setText("Escanear QR code");
+        escanear.setOnClickListener(v -> escanear());
+        tela.addView(escanear);
+
         Button mudar = new Button(this);
         mudar.setText("Mudar endereço do PC");
         mudar.setOnClickListener(v -> pedirEndereco());
@@ -272,13 +288,21 @@ public class MainActivity extends Activity {
         campo.setText(atual);
         campo.setSelection(atual.length());
 
-        FrameLayout caixa = new FrameLayout(this);
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
         caixa.setPadding(dp(20), dp(8), dp(20), 0);
+        Button lerQr = new Button(this);
+        lerQr.setText("Escanear QR code");
+        caixa.addView(lerQr);
+        TextView ou = new TextView(this);
+        ou.setText("ou digite o endereço:");
+        ou.setPadding(dp(4), dp(14), dp(4), 0);
+        caixa.addView(ou);
         caixa.addView(campo);
 
         AlertDialog.Builder dialogo = new AlertDialog.Builder(this)
-                .setTitle("Endereço do PC")
-                .setMessage("Digite o IP e a porta que aparecem no terminal do servidor.\nEx: 192.168.100.49:5000")
+                .setTitle("Conectar no PC")
+                .setMessage("No SolarMusic do PC, clique em Celular (na barra da direita) e escaneie o código.")
                 .setView(caixa)
                 .setCancelable(!primeiraVez)
                 .setPositiveButton("Conectar", (d, w) -> {
@@ -293,7 +317,60 @@ public class MainActivity extends Activity {
         if (!primeiraVez) {
             dialogo.setNegativeButton("Cancelar", null);
         }
-        dialogo.show();
+        AlertDialog aberto = dialogo.show();
+        lerQr.setOnClickListener(v -> {
+            aberto.dismiss();
+            escanear();
+        });
+    }
+
+    // ---------- QR code do SolarMusic ----------
+
+    private void escanear() {
+        GmsBarcodeScannerOptions opcoes = new GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .enableAutoZoom()
+                .build();
+        GmsBarcodeScanning.getClient(this, opcoes).startScan()
+                .addOnSuccessListener(codigo -> {
+                    String url = enderecoDoQr(codigo.getRawValue());
+                    if (url == null) {
+                        avisar("Esse não é o QR code do SolarMusic.");
+                        pedirSeFaltar();
+                        return;
+                    }
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(CHAVE_URL, url).apply();
+                    carregar();
+                })
+                .addOnCanceledListener(this::pedirSeFaltar)
+                .addOnFailureListener(erro -> {
+                    avisar("O leitor ainda não está pronto. Confira a internet e tente de novo, ou digite o endereço.");
+                    pedirSeFaltar();
+                });
+    }
+
+    private void pedirSeFaltar() {
+        if (urlSalva() == null) pedirEndereco();
+    }
+
+    private void avisar(String texto) {
+        Toast.makeText(this, texto, Toast.LENGTH_LONG).show();
+    }
+
+    // Só aceita "http://IP-da-rede-de-casa:porta": um QR qualquer não pode abrir outro site dentro do app
+    static String enderecoDoQr(String texto) {
+        if (texto == null) return null;
+        Matcher m = ENDERECO_QR.matcher(texto.trim());
+        if (!m.matches()) return null;
+        int[] n = new int[4];
+        for (int i = 0; i < 4; i++) {
+            n[i] = Integer.parseInt(m.group(i + 1));
+            if (n[i] > 255) return null;
+        }
+        int porta = Integer.parseInt(m.group(5));
+        boolean deCasa = n[0] == 10 || (n[0] == 192 && n[1] == 168) || (n[0] == 172 && n[1] >= 16 && n[1] <= 31);
+        if (!deCasa || porta < 1 || porta > 65535) return null;
+        return "http://" + n[0] + "." + n[1] + "." + n[2] + "." + n[3] + ":" + porta + "/";
     }
 
     // Aceita "192.168.0.10", "192.168.0.10:5000" ou "http://..." e devolve uma URL completa
