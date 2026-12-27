@@ -1,8 +1,12 @@
-from flask import Flask, render_template_string, request, jsonify
+from flask import Flask, Response, render_template_string, request, jsonify
 import requests
 import time
 import os
 import json
+import re
+import threading
+import unicodedata
+from urllib.parse import urlsplit
 from ytmusicapi import YTMusic
 try:
     from ytmusicapi.auth.oauth import OAuthCredentials
@@ -175,27 +179,165 @@ def obter_repeat():
         pass
     return {"mode": None}
 
-def obter_letra():
-    """Pega a letra da música tocando agora (via ytmusicapi, não precisa de login)."""
+LETRA_HEADERS = {"User-Agent": "controle-yt-music (servidor local)"}
+_cache_letras = {}  # videoId -> resposta pronta (não busca de novo a mesma música)
+
+def _artista_principal(artista):
+    """Fica só com o artista principal ("A, B" ou "A feat. B" -> "A").
+    Não corta no "&" / "e" porque duplas usam isso no nome (Henrique & Juliano)."""
+    a = re.split(r"\s*,\s*|\s+(?:feat\.?|ft\.?|part\.?)\s+", artista or "", flags=re.I)[0]
+    return re.sub(r"\s*-\s*Topic$", "", a).strip()
+
+def _limpar_titulo(titulo, artista=""):
+    """Tira o "lixo" do título do YouTube: (Official Video), [Ao Vivo], feat. X, "Artista - "..."""
+    t = re.sub(r"[\(\[][^\)\]]*[\)\]]", " ", titulo or "")
+    # vídeos às vezes vêm como "Artista - Música": fica só com a música
+    partes = re.split(r"\s[\-–—]\s", t, maxsplit=1)
+    if len(partes) == 2 and artista and artista.lower() in partes[0].lower():
+        t = partes[1]
+    t = re.split(r"\s(?:feat\.?|ft\.?|part\.?)\s|\s\|\s", t, flags=re.I)[0]
+    return re.sub(r"\s+", " ", t).strip()
+
+def _letra_ytmusic(vid):
+    """1ª tentativa: a letra que o próprio YouTube Music tem."""
     try:
-        vid = None
-        titulo = ""
+        wp = ytmusic.get_watch_playlist(vid)
+        lid = wp.get("lyrics")
+        if lid:
+            dados = ytmusic.get_lyrics(lid)
+            if dados and dados.get("lyrics"):
+                return dados["lyrics"], dados.get("source") or "YouTube Music"
+    except Exception as e:
+        print("[LETRA YT] " + str(e))
+    return None, None
+
+def _letra_lrclib(artista, titulo, duracao):
+    """2ª tentativa: LRCLIB (base de letras aberta e gratuita, feita pra apps)."""
+    try:
+        r = requests.get("https://lrclib.net/api/search",
+                         params={"artist_name": artista, "track_name": titulo},
+                         headers=LETRA_HEADERS, timeout=6)
+        res = [x for x in (r.json() if r.status_code == 200 else []) if x.get("plainLyrics")]
+        if not res:
+            r = requests.get("https://lrclib.net/api/search", params={"q": artista + " " + titulo},
+                             headers=LETRA_HEADERS, timeout=6)
+            res = [x for x in (r.json() if r.status_code == 200 else []) if x.get("plainLyrics")]
+        if res:
+            if duracao:  # prefere a versão com a duração mais parecida
+                res.sort(key=lambda x: abs((x.get("duration") or 0) - duracao))
+            return res[0]["plainLyrics"]
+    except Exception as e:
+        print("[LETRA LRCLIB] " + str(e))
+    return None
+
+def _link_letras(artista, titulo):
+    """Acha a página da música no letras.mus.br (pela busca do próprio site)."""
+    termo = re.sub(r"\s+", " ", re.sub(r"[&+/]", " ", titulo + " " + artista)).strip()  # "&" quebra a busca
+    # se não achar a página exata, manda uma busca do Google só dentro do letras.mus.br
+    padrao = "https://www.google.com/search?q=" + requests.utils.quote("site:letras.mus.br " + termo)
+    try:
+        r = requests.get("https://solr.sscdn.co/letras/m1/",
+                         params={"q": termo, "wt": "json", "rows": 5},
+                         headers=LETRA_HEADERS, timeout=8)
+        txt = r.text
+        dados = json.loads(txt[txt.index("(") + 1: txt.rindex(")")])
+        for d in dados.get("response", {}).get("docs", []):
+            if d.get("t") == "2" and d.get("dns") and d.get("url"):
+                return "https://www.letras.mus.br/" + d["dns"] + "/" + str(d["url"]) + "/"
+    except Exception as e:
+        print("[LETRAS.COM] " + str(e))
+    return padrao
+
+# ---- Letras salvas por você (colou no app) ----
+LETRAS_FILE = os.path.join(PASTA, "letras_salvas.json")
+_trava_letras = threading.Lock()
+FONTE_SALVA = "Salva por você"
+
+def _chave_musica(artista, titulo):
+    """Mesma chave pro clipe, áudio e ao vivo: sem acento, sem (Ao Vivo), minúsculo."""
+    a = _artista_principal(artista)
+    t = _limpar_titulo(titulo, a) or titulo or ""
+    txt = unicodedata.normalize("NFKD", a + "|" + t)
+    txt = "".join(c for c in txt if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^a-z0-9|]+", "", txt)
+
+def _ler_letras_salvas():
+    try:
+        with open(LETRAS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+def _letra_salva(vid, artista, titulo):
+    salvas = _ler_letras_salvas()
+    chave = _chave_musica(artista, titulo)
+    if chave in salvas:
+        return salvas[chave].get("lyrics")
+    for item in salvas.values():  # mesma música salva com outro nome, mas mesmo vídeo
+        if vid and vid in item.get("videoIds", []):
+            return item.get("lyrics")
+    return None
+
+def salvar_letra(vid, artista, titulo, letra):
+    """Guarda (ou apaga, se a letra vier vazia) a letra colada pelo usuário."""
+    chave = _chave_musica(artista, titulo)
+    if not chave.strip("|"):
+        return False
+    with _trava_letras:
+        salvas = _ler_letras_salvas()
+        letra = (letra or "").replace("\r\n", "\n").strip()
+        if letra:
+            item = salvas.get(chave, {"videoIds": []})
+            if vid and vid not in item["videoIds"]:
+                item["videoIds"].append(vid)
+            item.update({"title": titulo, "artist": artista, "lyrics": letra})
+            salvas[chave] = item
+        else:
+            salvas.pop(chave, None)
+        tmp = LETRAS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(salvas, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, LETRAS_FILE)
+    # limpa o cache pra próxima busca já pegar a letra nova
+    for k in [k for k, v in _cache_letras.items() if k == vid or _chave_musica(v.get("artist"), v.get("title")) == chave]:
+        _cache_letras.pop(k, None)
+    print("[LETRA SALVA] " + titulo + (" (apagada)" if not letra else ""))
+    return True
+
+def obter_letra():
+    """Pega a letra da música tocando agora. Ordem: letra salva por você, YouTube Music,
+    LRCLIB. Sempre manda junto o link da música no letras.mus.br."""
+    try:
+        info = {}
         r = requests.get(BASE_URL + "/song-info", timeout=3)
         if r.status_code == 200:
             info = r.json()
-            vid = info.get('videoId')
-            titulo = info.get('title', '')
-        if not vid:
-            return {"title": titulo, "lyrics": None}
-        wp = ytmusic.get_watch_playlist(vid)
-        lid = wp.get("lyrics")
-        if not lid:
-            return {"title": titulo, "lyrics": None}
-        dados = ytmusic.get_lyrics(lid)
-        return {"title": titulo, "lyrics": dados.get("lyrics"), "source": dados.get("source", "")}
+        vid = info.get('videoId')
+        titulo = info.get('title', '') or ''
+        artista = info.get('artist', '') or ''
+        if not titulo:
+            return {"title": "", "lyrics": None, "videoId": None}
+        if vid and vid in _cache_letras:
+            return _cache_letras[vid]
+
+        a = _artista_principal(artista)
+        t = _limpar_titulo(titulo, a) or titulo
+        letra = _letra_salva(vid, artista, titulo)
+        fonte = FONTE_SALVA if letra else None
+        if not letra and vid:
+            letra, fonte = _letra_ytmusic(vid)
+        if not letra:
+            letra = _letra_lrclib(a, t, info.get('songDuration'))
+            fonte = "LRCLIB" if letra else None
+        resp = {"title": titulo, "artist": artista, "videoId": vid,
+                "lyrics": letra, "source": fonte, "letrasUrl": _link_letras(a, t)}
+        if vid and letra:  # só guarda quando achou (se falhou, "Atualizar" tenta de novo)
+            _cache_letras[vid] = resp
+        print("[LETRA] " + titulo + " -> " + (fonte or "não achou"))
+        return resp
     except Exception as e:
         print("[LETRA] " + str(e))
-        return {"title": "", "lyrics": None}
+        return {"title": "", "lyrics": None, "videoId": None}
 
 def buscar_musicas(termo):
     resultados = ytmusic.search(termo, filter="songs", limit=20)
@@ -245,9 +387,35 @@ def _refresh_access_token(tok):
 
 erro_token = None  # motivo da última falha ao obter/renovar o token (mostrado no app)
 
+def vencimento_login(tok=None):
+    """Quando o login vence, ou None se ele não vence.
+    O Google só manda "refresh_token_expires_in" quando o app está em MODO DE TESTE
+    no Google Cloud: aí o login dura só 7 dias."""
+    try:
+        if tok is None:
+            with open(AUTH_FILE, encoding="utf-8") as f:
+                tok = json.load(f)
+        resta = tok.get("refresh_token_expires_in")
+        if not resta:
+            return None
+        # hora em que o Google mandou esse prazo = hora da última renovação
+        base = int(tok.get("expires_at", time.time())) - int(tok.get("expires_in", 0))
+        return base + int(resta)
+    except Exception:
+        return None
+
+def _data(ts):
+    return time.strftime("%d/%m às %H:%M", time.localtime(ts))
+
 def _explicar_erro_token(e):
     txt = str(e)
     if "invalid_grant" in txt:
+        venc = vencimento_login()
+        if venc:
+            return ("O login venceu em " + _data(venc) + ". Ele foi feito com o app em MODO DE TESTE "
+                    "no Google Cloud, e nesse modo o Google derruba o login a cada 7 dias. "
+                    "Confira se o app está \"Em produção\" (passo 7.2 do README) e depois "
+                    "rode o configurar_login.bat de novo no PC.")
         return ("O login expirou ou foi cancelado. No PC, rode o configurar_login.bat de novo. "
                 "Se isso acontece toda semana, veja o passo 7.2 do README (publicar o app no Google Cloud).")
     if "invalid_client" in txt or "unauthorized_client" in txt:
@@ -561,10 +729,40 @@ HTML = """
 
         /* ---- LETRA ---- */
         .letra-texto { white-space: pre-wrap; line-height: 1.9; font-size: 16px; padding: 18px; border-radius: 18px; }
+        .letra-rodape { text-align: center; margin: 14px 0 6px; font-size: 12px; color: var(--texto-fraco); }
+        .letra-rodape .pill { display: inline-flex; text-decoration: none; margin: 8px 3px 0; }
+        .letra-campo {
+            width: 100%; min-height: 320px; box-sizing: border-box; resize: vertical;
+            padding: 12px; font-size: 15px; line-height: 1.7; font-family: inherit;
+            border-radius: 12px; border: 1px solid var(--glass-brd);
+            background: rgba(0,0,0,0.25); color: white; outline: none;
+        }
+        .letra-campo:focus { border-color: var(--accent); }
 
         /* ---- VOLUME ---- */
         .volume-value { font-size: 48px; font-weight: 800; color: var(--accent); text-align: center; margin: 24px 0 10px; }
-        .volume-slider { width: 90%; max-width: 320px; margin: 18px auto; display: block; accent-color: var(--accent); height: 6px; }
+        /* barra desenhada por nós: a cor enche até o fim em 100% (a padrão deixava um pedaço vazio) */
+        .volume-slider {
+            width: 90%; max-width: 320px; margin: 18px auto; display: block;
+            -webkit-appearance: none; appearance: none; background: transparent;
+            height: 28px; padding: 0; border: none; border-radius: 0; cursor: pointer; --pct: 50%;
+        }
+        .volume-slider:focus { outline: none; }
+        .volume-slider::-webkit-slider-runnable-track {
+            height: 6px; border-radius: 3px;
+            background: linear-gradient(to right, var(--accent) var(--pct), rgba(255,255,255,0.18) var(--pct));
+        }
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 20px; height: 20px; border-radius: 50%; margin-top: -7px;
+            background: #fff; border: none; box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+        }
+        .volume-slider::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.18); }
+        .volume-slider::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--accent); }
+        .volume-slider::-moz-range-thumb {
+            width: 20px; height: 20px; border-radius: 50%; border: none;
+            background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+        }
 
         /* ---- NAV INFERIOR ---- */
         .nav {
@@ -735,7 +933,8 @@ HTML = """
                 <button class="pill" onclick="carregarLetra()"><span data-ic="refresh"></span>Atualizar Letra</button>
             </div>
             <div id="letra-titulo" class="secao-titulo" style="text-align:center;"></div>
-            <div id="letra-conteudo" class="letra-texto glass"><p class="msg">Toque em Atualizar Letra.</p></div>
+            <div id="letra-conteudo" class="letra-texto glass"><p class="msg">Carregando letra...</p></div>
+            <div id="letra-rodape" class="letra-rodape"></div>
         </div>
 
         <div id="tab-listas" class="tab-content">
@@ -1088,6 +1287,7 @@ HTML = """
                     if (typeof data.isPaused !== 'undefined' && Date.now() > ignorarPausaAte) mostrarPausado(!!data.isPaused);
                     if (!arrastando) desenharProgresso(segundosAgora());
                     atualizarMiniPlayer();
+                    conferirLetra(data.videoId);
                 })
                 .catch(function() {
                     avisoConexao('Sem conexão com o PC. Confira o Wi-Fi e se o iniciar_servidor.bat está rodando.');
@@ -1234,22 +1434,112 @@ HTML = """
             .catch(function() { toast('Erro de conexão.', 'erro'); });
         }
 
+        // Letra: carrega sozinha quando a música muda (se a aba Letra estiver aberta)
+        var letraVideoId = null;   // música cuja letra está na tela
+        var letraCarregando = false;
+        var letraDados = null;     // última resposta do /api/lyrics
+        var letraEditando = false; // caixa de colar aberta: não troca a tela sozinho
+
         function carregarLetra() {
+            letraCarregando = true;
+            letraEditando = false;
             document.getElementById('letra-titulo').innerText = '';
-            document.getElementById('letra-conteudo').innerHTML = '<p class="msg">Carregando letra...</p>';
+            document.getElementById('letra-rodape').innerHTML = '';
+            document.getElementById('letra-conteudo').innerHTML = '<p class="msg">Procurando a letra...</p>';
             fetch('/api/lyrics')
                 .then(function(r) { return r.json(); })
                 .then(function(data) {
+                    letraDados = data;
+                    letraVideoId = data.videoId || letraVideoId;
                     document.getElementById('letra-titulo').innerText = data.title || '';
                     if (data.lyrics) {
                         document.getElementById('letra-conteudo').innerText = data.lyrics;
+                    } else if (!data.title) {
+                        document.getElementById('letra-conteudo').innerHTML = '<p class="msg">Nenhuma música tocando agora.</p>';
                     } else {
-                        document.getElementById('letra-conteudo').innerHTML = '<p class="msg">Esta música não tem letra disponível.</p>';
+                        document.getElementById('letra-conteudo').innerHTML = '<p class="msg">Não achei a letra desta música automaticamente.<br>'
+                            + 'Abra no Letras.com, copie a letra e toque em <b>Colar letra</b>.<br>Depois ela aparece sozinha sempre que tocar.</p>';
                     }
+                    var rod = '';
+                    if (data.source) rod += 'Fonte: ' + escapar(data.source) + '<br>';
+                    if (data.letrasUrl) {
+                        if (appAntigo()) {
+                            // app antigo abriria o site no lugar do controle e a pessoa ficava presa
+                            rod += '<button class="pill" data-url="' + escapar(data.letrasUrl) + '" onclick="copiarLink(this.dataset.url)">Copiar link do Letras.com</button> ';
+                        } else {
+                            rod += '<a class="pill" href="' + escapar(data.letrasUrl) + '" target="_blank" rel="noopener">Ver no Letras.com</a> ';
+                        }
+                    }
+                    if (data.title) {
+                        var salva = data.source === 'Salva por você';
+                        rod += '<button class="pill" onclick="abrirColarLetra()">' + (salva ? 'Editar letra' : 'Colar letra') + '</button>';
+                    }
+                    document.getElementById('letra-rodape').innerHTML = rod;
                 })
                 .catch(function() {
                     document.getElementById('letra-conteudo').innerHTML = '<p class="msg">Erro ao carregar a letra.</p>';
-                });
+                })
+                .then(function() { letraCarregando = false; });
+        }
+
+        // Dentro do app Android antigo (WebView sem a marca "ControleYTMusic/")
+        function appAntigo() {
+            var ua = navigator.userAgent || '';
+            return ua.indexOf('; wv)') >= 0 && ua.indexOf('ControleYTMusic/') < 0;
+        }
+
+        function copiarLink(url) {
+            var ok = false;
+            try {
+                var t = document.createElement('textarea');
+                t.value = url; t.setAttribute('readonly', '');
+                t.style.position = 'fixed'; t.style.opacity = '0';
+                document.body.appendChild(t); t.select();
+                ok = document.execCommand('copy');
+                document.body.removeChild(t);
+            } catch (e) {}
+            if (ok) toast('Link copiado! Cole no navegador. (Atualize o app pra abrir aqui dentro)', 'ok');
+            else prompt('Copie o link:', url);
+        }
+
+        function abrirColarLetra() {
+            if (!letraDados || !letraDados.title) return;
+            letraEditando = true;
+            var salva = letraDados.source === 'Salva por você';
+            var c = document.getElementById('letra-conteudo');
+            c.innerHTML = '<textarea id="letra-campo" class="letra-campo" placeholder="Cole a letra aqui..."></textarea>';
+            document.getElementById('letra-campo').value = salva ? (letraDados.lyrics || '') : '';
+            document.getElementById('letra-rodape').innerHTML =
+                '<button class="pill" onclick="salvarLetraColada()">Salvar</button> '
+                + '<button class="pill" onclick="carregarLetra()">Cancelar</button>'
+                + (salva ? ' <button class="pill" onclick="salvarLetraColada(true)">Apagar</button>' : '');
+            document.getElementById('letra-campo').focus();
+        }
+
+        function salvarLetraColada(apagar) {
+            var texto = apagar ? '' : document.getElementById('letra-campo').value.trim();
+            if (!apagar && !texto) { toast('Cole a letra antes de salvar.', 'erro'); return; }
+            fetch('/api/lyrics-save', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    videoId: letraDados.videoId, title: letraDados.title,
+                    artist: letraDados.artist || '', lyrics: texto
+                })
+            })
+            .then(function(r) {
+                if (r.ok) { toast(apagar ? 'Letra apagada' : 'Letra salva!', 'ok'); carregarLetra(); }
+                else { toast('Não consegui salvar a letra.', 'erro'); }
+            })
+            .catch(function() { toast('Erro de conexão.', 'erro'); });
+        }
+
+        function conferirLetra(videoId) {
+            if (letraEditando) return;
+            if (abaAtual === 'letra' && videoId && videoId !== letraVideoId && !letraCarregando) {
+                letraVideoId = videoId;  // evita buscar de novo a cada segundo
+                carregarLetra();
+            }
         }
 
         function carregarPlaylists() {
@@ -1313,7 +1603,7 @@ HTML = """
                     var vol;
                     if (volumeDesejado !== null) { vol = volumeDesejado; }
                     else { vol = (data.volume != null) ? data.volume : 50; }
-                    if (document.activeElement !== slider) { slider.value = vol; }
+                    if (document.activeElement !== slider) { slider.value = vol; pintarVolume(); }
                     if (data.isMuted) {
                         document.getElementById('volume-display').innerText = 'MUDO';
                         if (btn) { btn.innerHTML = ic('volume') + 'Ativar som'; btn.classList.add('ativo'); }
@@ -1331,8 +1621,15 @@ HTML = """
             });
         }
 
+        // Pinta a parte cheia da barra de volume (0% a 100%, até o fim)
+        function pintarVolume() {
+            var s = document.getElementById('volume-slider');
+            s.style.setProperty('--pct', s.value + '%');
+        }
+
         function mudarVolume(valor) {
             volumeDesejado = parseInt(valor);
+            pintarVolume();
             document.getElementById('volume-display').innerText = valor + '%';
             enviar('volume', {volume: parseInt(valor)});
         }
@@ -1403,6 +1700,15 @@ def repeat():
 def lyrics():
     return jsonify(obter_letra())
 
+@app.route('/api/lyrics-save', methods=['POST'])
+def lyrics_save():
+    d = request.json or {}
+    if not d.get('title'):
+        return jsonify({"status": "error"}), 400
+    if salvar_letra(d.get('videoId'), d.get('artist', ''), d.get('title', ''), d.get('lyrics', '')):
+        return jsonify({"status": "success"})
+    return jsonify({"status": "error"}), 500
+
 @app.route('/api/playlists')
 def playlists():
     return jsonify(obter_playlists())
@@ -1459,6 +1765,59 @@ def command():
         return jsonify({"status": "success"})
     return jsonify({"status": "error"}), 500
 
+# ===== Rotas usadas pelo app do Nintendo Switch =====
+@app.route('/api/ping')
+def ping():
+    """O app do Switch usa isto pra achar o PC sozinho na rede."""
+    return jsonify({"app": "controle-yt-music", "versao": 1})
+
+@app.route('/api/shuffle')
+def shuffle_estado():
+    try:
+        r = requests.get(BASE_URL + "/shuffle", timeout=3)
+        if r.status_code == 200:
+            return jsonify({"state": bool((r.json() or {}).get("state"))})
+    except Exception:
+        pass
+    return jsonify({"state": None})
+
+# Só repassa imagens destes sites (senão qualquer um na rede usaria o PC pra abrir outros endereços)
+HOSTS_CAPA = (".googleusercontent.com", ".ytimg.com", ".ggpht.com", ".gstatic.com")
+_cache_capas = {}
+_trava_capas = threading.Lock()
+
+@app.route('/api/capa')
+def capa():
+    """Repassa a capa por HTTP simples: o app do Switch não abre endereços https."""
+    url = request.args.get('u', '')
+    try:
+        tam = max(60, min(720, int(request.args.get('t', 160))))
+    except ValueError:
+        tam = 160
+    p = urlsplit(url)
+    host = (p.hostname or "").lower()
+    if p.scheme != "https" or p.port not in (None, 443) or not host.endswith(HOSTS_CAPA):
+        return "", 400
+    # as capas do Google aceitam o tamanho no fim do endereço ("=w60-h60-l90-rj"); -rj força JPEG
+    url = re.sub(r"=w\d+-h\d+[^/]*$", "=w%d-h%d-l90-rj" % (tam, tam), url)
+    with _trava_capas:
+        pronta = _cache_capas.get(url)
+    if not pronta:
+        try:
+            r = requests.get(url, timeout=8, allow_redirects=False)
+            tipo = r.headers.get("Content-Type", "")
+            if r.status_code != 200 or not tipo.startswith("image/") or len(r.content) > 6000000:
+                return "", 404
+            pronta = (r.content, tipo)
+        except Exception as e:
+            print("[CAPA] " + str(e))
+            return "", 502
+        with _trava_capas:
+            if len(_cache_capas) >= 200:
+                _cache_capas.pop(next(iter(_cache_capas)))
+            _cache_capas[url] = pronta
+    return Response(pronta[0], mimetype=pronta[1])
+
 def ip_da_rede():
     """Descobre o IP do PC na rede local (o que o celular deve usar)."""
     import socket
@@ -1479,5 +1838,11 @@ if __name__ == '__main__':
     print("(ou abra no navegador do celular: http://" + ip_da_rede() + ":5000)")
     if not os.path.exists(AUTH_FILE):
         print("Playlists desativadas (sem login). Para ativar: configurar_login.bat")
+    else:
+        venc = vencimento_login()
+        if venc:
+            situacao = "VENCEU em " if venc < time.time() else "vence em "
+            print("ATENCAO: o login das playlists " + situacao + _data(venc) + " (app em modo de teste).")
+            print("Publique o app (passo 7.2 do README) e rode o configurar_login.bat de novo.")
     print("=" * 60)
     app.run(host='0.0.0.0', port=5000, debug=False)

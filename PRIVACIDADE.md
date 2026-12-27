@@ -1,17 +1,27 @@
 # Política de Privacidade: Controle de Musica
 
-*Última atualização: 25 de outubro de 2026*
+*Última atualização: 27 de dezembro de 2026*
 
-O **Controle de Musica** (projeto [controle-yt-music](https://github.com/galmeida58365-creator/controle-yt-music)) é um programa de código aberto que cada pessoa roda **no próprio computador** para controlar o YouTube Music Desktop pelo celular.
+O **Controle de Musica** (projeto [controle-yt-music](https://github.com/galmeida58365-creator/controle-yt-music)) é um programa de código aberto que cada pessoa roda **no próprio computador** para controlar o YouTube Music Desktop pelo celular ou pelo Nintendo Switch.
 
 ## Quais dados o app acessa
 Quando você ativa a aba de playlists, o app pede permissão à sua conta Google (escopo `https://www.googleapis.com/auth/youtube`) **apenas para listar as suas playlists e as músicas delas**, usando a API oficial do YouTube (YouTube Data API v3). O app não publica, altera ou apaga nada na sua conta.
 
 ## Onde os dados ficam
 - O login (token de acesso) fica salvo **somente no seu computador**, no arquivo `oauth.json`, dentro da pasta do programa.
-- As informações das playlists são mostradas na tela do seu celular, que se conecta direto ao seu PC pela sua rede Wi-Fi.
-- **Nenhum dado é enviado para servidores do desenvolvedor ou de terceiros.** Não existe servidor central: cada pessoa roda a sua própria cópia.
+- As informações das playlists são mostradas na tela do seu celular ou do seu Nintendo Switch, que se conectam direto ao seu PC pela sua rede Wi-Fi.
+- **Nenhum dado é enviado para servidores do desenvolvedor.** Não existe servidor central: cada pessoa roda a sua própria cópia.
+- Os dados da sua conta Google (login e playlists) **não são enviados a terceiros**.
 - O app não usa cookies de rastreamento, anúncios ou análise de uso.
+
+## Letras das músicas
+Para mostrar a letra, o programa no seu computador envia **apenas o nome da música e do artista que estão tocando**
+(sem nenhum dado da sua conta) para:
+- o [LRCLIB](https://lrclib.net), uma base de letras aberta, para buscar a letra;
+- a busca do [Letras.com](https://www.letras.mus.br), para achar o link da página da música.
+
+Ao tocar em **Ver no Letras.com**, a página do site abre dentro do app e segue a política de privacidade do próprio Letras.com.
+As letras que você cola e salva ficam **somente no seu computador**, no arquivo `letras_salvas.json`.
 
 ## Como remover o acesso
 - Apague o arquivo `oauth.json` da pasta do programa; e/ou

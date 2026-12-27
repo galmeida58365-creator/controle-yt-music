@@ -31,4 +31,23 @@ print("que aparecer aqui e autorize. Depois volte aqui e aperte ENTER.")
 print()
 setup_oauth(cfg["client_id"], cfg["client_secret"], filepath=AUTH_FILE, open_browser=True)
 print()
-print("Pronto! Login salvo em oauth.json. Reinicie o servidor.")
+
+# O Google só manda "refresh_token_expires_in" quando o app está em MODO DE TESTE:
+# nesse caso o login vence em 7 dias e as playlists param de aparecer.
+try:
+    with open(AUTH_FILE, encoding="utf-8") as f:
+        tok = json.load(f)
+    resta = tok.get("refresh_token_expires_in")
+except Exception:
+    resta = None
+
+if resta:
+    dias = round(int(resta) / 86400, 1)
+    print("!" * 60)
+    print("ATENCAO: o login foi salvo, mas ele VENCE em " + str(dias) + " dias.")
+    print("Isso quer dizer que o app ainda esta em MODO DE TESTE no Google Cloud.")
+    print("Faca o passo 7.2 do README (Publico-alvo > Publicar app) e")
+    print("depois rode este configurar_login.bat de novo.")
+    print("!" * 60)
+else:
+    print("Pronto! Login salvo em oauth.json (nao vence). Reinicie o servidor.")
