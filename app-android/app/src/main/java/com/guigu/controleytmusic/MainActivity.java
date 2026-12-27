@@ -2,6 +2,7 @@ package com.guigu.controleytmusic;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
@@ -34,6 +35,10 @@ public class MainActivity extends Activity {
     private LinearLayout telaErro;
     private TextView textoErro;
 
+    // Janela do Letras.com que abre por cima do controle (sem sair do app)
+    private LinearLayout painelLetras;
+    private WebView webLetras;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -49,9 +54,31 @@ public class MainActivity extends Activity {
         WebSettings ajustes = webView.getSettings();
         ajustes.setJavaScriptEnabled(true);
         ajustes.setDomStorageEnabled(true);
+        // Avisa a página que este app sabe abrir o Letras.com numa janela própria
+        // (no app antigo a página troca o botão por "Copiar link" pra ninguém ficar preso)
+        ajustes.setUserAgentString(ajustes.getUserAgentString() + " ControleYTMusic/2");
         // Necessario para os alert() da pagina aparecerem
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
+            // Links de fora do servidor: Letras.com abre na janela dentro do app;
+            // o resto abre no navegador do celular
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri destino = req.getUrl();
+                String salva = urlSalva();
+                String hostServidor = salva == null ? null : Uri.parse(salva).getHost();
+                String host = destino.getHost();
+                if (host == null || host.equals(hostServidor)) {
+                    return false;
+                }
+                if (ehLetras(destino)) {
+                    abrirPainelLetras(destino.toString());
+                } else {
+                    abrirNoNavegador(destino);
+                }
+                return true;
+            }
+
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError erro) {
                 if (req.isForMainFrame()) {
@@ -79,6 +106,12 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.END));
 
+        // A janela do Letras.com fica por cima de tudo (inclusive da engrenagem)
+        painelLetras = criarPainelLetras();
+        painelLetras.setVisibility(View.GONE);
+        raiz.addView(painelLetras, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
         setContentView(raiz);
 
         if (urlSalva() == null) {
@@ -87,6 +120,104 @@ public class MainActivity extends Activity {
             carregar();
         }
     }
+
+    // ---------- Janela do Letras.com ----------
+
+    // Letras.com (e a busca do Google que leva até ele) abrem dentro do app
+    private static boolean ehLetras(Uri u) {
+        String h = u.getHost();
+        if (h == null) return false;
+        if (h.endsWith("letras.mus.br") || h.endsWith("letras.com")) return true;
+        return h.endsWith("google.com") && u.toString().contains("letras.mus.br");
+    }
+
+    private LinearLayout criarPainelLetras() {
+        LinearLayout painel = new LinearLayout(this);
+        painel.setOrientation(LinearLayout.VERTICAL);
+        painel.setBackgroundColor(COR_FUNDO);
+        painel.setClickable(true); // não deixa o toque passar pro controle embaixo
+
+        // Barra de cima: título + botão Fechar
+        LinearLayout barra = new LinearLayout(this);
+        barra.setOrientation(LinearLayout.HORIZONTAL);
+        barra.setGravity(Gravity.CENTER_VERTICAL);
+        barra.setBackgroundColor(0xFF1E1E26);
+        barra.setPadding(dp(16), dp(6), dp(6), dp(6));
+
+        TextView titulo = new TextView(this);
+        titulo.setText("Letras.com");
+        titulo.setTextColor(Color.WHITE);
+        titulo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        barra.addView(titulo, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView fechar = new TextView(this);
+        fechar.setText("✕  Fechar");
+        fechar.setTextColor(Color.WHITE);
+        fechar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        fechar.setPadding(dp(14), dp(10), dp(14), dp(10));
+        fechar.setOnClickListener(v -> fecharPainelLetras());
+        barra.addView(fechar);
+
+        painel.addView(barra, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        webLetras = new WebView(this);
+        webLetras.setBackgroundColor(Color.WHITE);
+        WebSettings aj = webLetras.getSettings();
+        aj.setJavaScriptEnabled(true);
+        aj.setDomStorageEnabled(true);
+        webLetras.setWebChromeClient(new WebChromeClient());
+        webLetras.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri destino = req.getUrl();
+                String esquema = destino.getScheme();
+                // links normais continuam na janela; "intent:", "mailto:" etc. vão pro sistema
+                if ("http".equals(esquema) || "https".equals(esquema)) return false;
+                abrirNoNavegador(destino);
+                return true;
+            }
+        });
+        painel.addView(webLetras, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        return painel;
+    }
+
+    private void abrirPainelLetras(String url) {
+        webLetras.loadUrl(url);
+        painelLetras.setVisibility(View.VISIBLE);
+    }
+
+    private void fecharPainelLetras() {
+        painelLetras.setVisibility(View.GONE);
+        webLetras.loadUrl("about:blank");
+        webLetras.clearHistory();
+    }
+
+    private void abrirNoNavegador(Uri destino) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, destino));
+        } catch (Exception ignored) { }
+    }
+
+    // Botão voltar: com a janela do Letras.com aberta, volta a página ou fecha a janela
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (painelLetras != null && painelLetras.getVisibility() == View.VISIBLE) {
+            if (webLetras.canGoBack()) {
+                webLetras.goBack();
+            } else {
+                fecharPainelLetras();
+            }
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // ---------- Tela de erro / endereço ----------
 
     private LinearLayout criarTelaErro() {
         LinearLayout tela = new LinearLayout(this);
@@ -190,6 +321,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         webView.destroy();
+        if (webLetras != null) webLetras.destroy();
         super.onDestroy();
     }
 }
