@@ -1,0 +1,9 @@
+
+/* Complemento do tema Neon para este app */
+html { scrollbar-color: #3a8ce6 transparent !important; }
+.scroller-on-hover { scrollbar-color: rgba(58, 140, 230, .75) transparent !important; }
+/* o brilho atrás do topo da página some aos poucos, em vez de acabar num corte reto */
+ytmusic-browse-response #background.immersive-background {
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .55) 55%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .55) 55%, transparent 100%);
+}

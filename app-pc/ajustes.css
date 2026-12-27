@@ -1,0 +1,5 @@
+/* Vale sempre: barras de rolagem finas e sem a barra embaixo dos botões "Podcasts, Relax..." */
+html { scrollbar-width: thin !important; }
+* { scrollbar-width: inherit; }
+.scroller, #items.scroller { scrollbar-width: thin !important; }
+#chips.scroller { scrollbar-width: none !important; }
