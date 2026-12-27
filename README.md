@@ -35,6 +35,7 @@ O YouTube Music numa janela própria, com:
 - **timer para dormir**, vídeo numa janelinha, qualidade do vídeo e preferência pela versão só de música;
 - visual **Neon**, que dá para desligar, ou a **cor do álbum** que está tocando;
 - notificação da próxima música e botões na barra de tarefas;
+- **presença no Discord**, mostrando o que você está ouvindo;
 - **ícone perto do relógio**: fechar a janela não para a música.
 
 ### Instalar
@@ -45,12 +46,14 @@ O YouTube Music numa janela própria, com:
 2. Abra o SolarMusic e entre na sua conta do Google, como no site.
 3. Se o Windows perguntar do **Firewall**, clique em **Permitir**.
 4. Na barra da direita, clique em **Celular** e aponte a câmera para o QR code.
+   A câmera abre o controle no navegador. No **app Android**, toque em **Escanear QR code**, e ele já conecta.
    Para usar os apps, veja o [app Android](#passo-6-abrir-no-celular) e o [Nintendo Switch](#passo-6b-opcional-usar-no-nintendo-switch).
 
 Pronto: não precisa de nenhum outro passo abaixo.
 
 - **Sair de vez:** clique com o botão direito no ícone perto do relógio → **Sair**.
 - **Abrir junto com o Windows:** ligue em **Ajustes**, na barra da direita.
+- **Mostrar no Discord:** também em **Ajustes**. O Discord precisa estar aberto no mesmo PC. Pausou, some do perfil.
 - **Usava o servidor antigo?** Feche a janela do `iniciar_servidor.bat` antes.
 
 > O SolarMusic é um projeto independente, sem ligação com o YouTube ou o Google. Ele abre o site oficial do YouTube Music,
@@ -119,7 +122,9 @@ O servidor conversa com o YouTube Music por um plugin que vem desligado.
 
 1. Instale o APK no celular (veja a aba **Releases** deste repositório, ou compile, veja abaixo).
    O Android pode pedir para permitir "instalar apps de fontes desconhecidas".
-2. Abra o app e digite o endereço que apareceu no Passo 5 (ex.: `192.168.0.15:5000`).
+2. Abra o app:
+   - **Com o SolarMusic:** toque em **Escanear QR code** e aponte para o código da aba **Celular**, no PC.
+   - **Com o servidor em Python:** digite o endereço que apareceu no Passo 5 (ex.: `192.168.0.15:5000`).
 
 **Opção B, pelo navegador**
 
@@ -278,7 +283,7 @@ Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (m
 | Switch: o app fecha sozinho ou trava | Pelo Álbum, os apps têm menos memória. Abra o hbmenu **segurando R ao iniciar um jogo** e tente de novo. |
 | "Aviso de Segurança" ao abrir o `.bat` | É normal em arquivo que veio de ZIP baixado. Clique em **Executar** (desmarque *Sempre perguntar* para não aparecer mais). |
 | O app não conecta / tela branca | Confira se o `iniciar_servidor.bat` está aberto e se o celular está no **mesmo Wi-Fi**. |
-| Conectava e parou de conectar | O IP do PC mudou. Veja o endereço novo na janela do servidor e corrija no app. |
+| Conectava e parou de conectar | O IP do PC mudou. No app, toque em **Escanear QR code** de novo, ou veja o endereço novo na janela do servidor e digite. |
 | Não conecta nunca | Firewall: no Windows, a rede Wi-Fi tem que estar como **Rede privada** (*Configurações → Rede e Internet → Wi-Fi → propriedades*). Teste também abrir `http://IP:5000` no navegador do celular. |
 | Aviso "O YouTube Music não respondeu" | O YouTube Music Desktop está fechado ou o plugin **API Server** está desligado (Passo 2). |
 | Botões não fazem nada | No plugin API Server, a opção de autorização precisa estar em **Não autorizar**. |
@@ -288,6 +293,8 @@ Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (m
 | Playlists pararam "do nada", mesmo com o app publicado | O login foi feito **antes** de publicar e venceu 7 dias depois. A aba Listas e a janela do servidor mostram a data. Rode o `configurar_login.bat` de novo (passo 7.3). |
 | Pasta do projeto dentro do **OneDrive** e o login some às vezes | O OneDrive pode deixar os arquivos "só na nuvem" e o servidor não consegue lê-los. Clique com o botão direito na pasta do projeto → **Sempre manter neste dispositivo** (ou deixe o projeto fora do OneDrive). |
 | Volume no app diferente do PC | Limitação da API do YouTube Music: o app mostra o último volume escolhido nele. |
+| App Android: "O leitor ainda não está pronto" | O leitor de QR é do Google e baixa sozinho na primeira vez. Confira a internet e tente de novo em um minuto, ou digite o endereço. |
+| O Discord não mostra a música | Ligue em **Ajustes → Mostrar no Discord** e, no Discord, em **Configurações → Privacidade da atividade**, permita mostrar a atividade. Precisa ser o Discord instalado no PC, não o do navegador. |
 | "App não instalado" ao atualizar o app | O APK novo tem outra assinatura. Desinstale o app antigo e instale o novo. |
 | A letra não aparece | Nem toda música tem letra nas fontes automáticas. Use **Ver no Letras.com** → **Colar letra** (veja *Como funciona a aba Letra*). |
 | O botão diz "Copiar link do Letras.com" | Você está com o app antigo, que não sabe abrir o site dentro dele. Atualize o app (veja a aba **Releases**). |
