@@ -2,7 +2,7 @@
 
 *Última atualização: 27 de dezembro de 2026*
 
-O **Controle de Musica** (projeto [controle-yt-music](https://github.com/galmeida58365-creator/controle-yt-music)) é um programa de código aberto que cada pessoa roda **no próprio computador** para controlar o YouTube Music Desktop pelo celular ou pelo Nintendo Switch.
+O **Controle de Musica** (projeto [controle-yt-music](https://github.com/galmeida58365-creator/controle-yt-music)) é um programa de código aberto que cada pessoa roda **no próprio computador** para controlar o YouTube Music Desktop pelo celular ou pelo Nintendo Switch. O **SolarMusic** é a versão em um programa só.
 
 ## Quais dados o app acessa
 Quando você ativa a aba de playlists, o app pede permissão à sua conta Google (escopo `https://www.googleapis.com/auth/youtube`) **apenas para listar as suas playlists e as músicas delas**, usando a API oficial do YouTube (YouTube Data API v3). O app não publica, altera ou apaga nada na sua conta.
@@ -13,6 +13,12 @@ Quando você ativa a aba de playlists, o app pede permissão à sua conta Google
 - **Nenhum dado é enviado para servidores do desenvolvedor.** Não existe servidor central: cada pessoa roda a sua própria cópia.
 - Os dados da sua conta Google (login e playlists) **não são enviados a terceiros**.
 - O app não usa cookies de rastreamento, anúncios ou análise de uso.
+
+## SolarMusic (programa de PC)
+- Abre o site oficial do YouTube Music. O login é feito na página do próprio Google, e o programa **não vê nem guarda a sua senha**.
+- A sessão (cookies do site) fica **somente no seu computador**, na pasta `%APPDATA%\SolarMusic`, como em um navegador. O que o site do YouTube Music coleta segue a política do Google.
+- O controle pelo celular e pelo Switch funciona só na sua rede. Quem estiver no mesmo Wi-Fi e souber o endereço também consegue controlar a música e ver os nomes das suas playlists.
+- Para apagar tudo, saia da conta dentro do programa ou responda **Sim** quando o desinstalador perguntar sobre os seus dados.
 
 ## Letras das músicas
 Para mostrar a letra, o programa no seu computador envia **apenas o nome da música e do artista que estão tocando**

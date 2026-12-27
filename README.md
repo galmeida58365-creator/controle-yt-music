@@ -9,12 +9,58 @@ Celular (app ou navegador)  ──┐
 Nintendo Switch (.nro)      ──┘
 ```
 
+Tem **dois jeitos** de usar no PC:
+
+| | [SolarMusic](#jeito-fácil-solarmusic) (recomendado) | [Servidor em Python](#jeito-clássico-servidor-em-python) |
+|---|---|---|
+| O que é | Um programa só, com o YouTube Music e o controle dentro | Usa o YouTube Music Desktop e uma janela de comando |
+| Instalar | Um instalador `.exe` | Vários passos |
+| Playlists | Direto da sua conta | Precisa de uma chave no Google Cloud |
+| Letra | No PC, no celular e no Switch | No celular e no Switch |
+
+O app do celular e o do Switch são os mesmos nos dois. Só não dá para usar os dois jeitos **ao mesmo tempo**.
+
 > Funciona só no **Windows**, com o celular (ou o Switch) e o PC **na mesma rede Wi-Fi**.
 > A música sempre toca no PC: o celular e o Switch são só o controle.
 
 ---
 
-## O que você vai precisar
+## Jeito fácil: SolarMusic
+
+O YouTube Music numa janela própria, com:
+
+- **letra ao lado**, que acompanha a música quando existe letra com tempo (clique numa linha para ir até ela);
+- **controle pelo celular e pelo Nintendo Switch**, com QR code;
+- **som do seu jeito**: equalizador, volume nivelado, velocidade, pular silêncios e visualizador;
+- **timer para dormir**, vídeo numa janelinha, qualidade do vídeo e preferência pela versão só de música;
+- visual **Neon**, que dá para desligar, ou a **cor do álbum** que está tocando;
+- notificação da próxima música e botões na barra de tarefas;
+- **ícone perto do relógio**: fechar a janela não para a música.
+
+### Instalar
+
+1. Baixe o **`SolarMusic-Instalador`** na aba **Releases** deste repositório e abra.
+   O Windows pode mostrar **"O Windows protegeu o computador"**, porque o instalador não tem assinatura paga.
+   Se você baixou daqui, clique em **Mais informações → Executar assim mesmo**.
+2. Abra o SolarMusic e entre na sua conta do Google, como no site.
+3. Se o Windows perguntar do **Firewall**, clique em **Permitir**.
+4. Na barra da direita, clique em **Celular** e aponte a câmera para o QR code.
+   Para usar os apps, veja o [app Android](#passo-6-abrir-no-celular) e o [Nintendo Switch](#passo-6b-opcional-usar-no-nintendo-switch).
+
+Pronto: não precisa de nenhum outro passo abaixo.
+
+- **Sair de vez:** clique com o botão direito no ícone perto do relógio → **Sair**.
+- **Abrir junto com o Windows:** ligue em **Ajustes**, na barra da direita.
+- **Usava o servidor antigo?** Feche a janela do `iniciar_servidor.bat` antes.
+
+> O SolarMusic é um projeto independente, sem ligação com o YouTube ou o Google. Ele abre o site oficial do YouTube Music,
+> com os anúncios e as regras da sua conta, e não baixa músicas.
+
+---
+
+## Jeito clássico: servidor em Python
+
+### O que você vai precisar
 
 - Um PC com Windows
 - Um celular Android (ou qualquer celular com navegador)
@@ -225,7 +271,9 @@ Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (m
 
 | Problema | O que fazer |
 |---|---|
-| Switch: "Sem conexão com o PC" | O mais comum é o `iniciar_servidor.bat` estar **fechado** no PC. Abra e aperte **A** (Procurar). Confira também se os dois estão no mesmo Wi-Fi. |
+| SolarMusic: "O controle pelo celular não ligou" | O `iniciar_servidor.bat` ou outro programa está usando a porta 5000. Feche ele, saia do SolarMusic pelo ícone perto do relógio e abra de novo. |
+| SolarMusic: o Google recusa o login ("navegador não seguro") | Tente de novo em alguns minutos. Depois que entra, o login fica salvo. |
+| Switch: "Sem conexão com o PC" | O mais comum é o SolarMusic (ou o `iniciar_servidor.bat`) estar **fechado** no PC. Abra e aperte **A** (Procurar). Confira também se os dois estão no mesmo Wi-Fi. |
 | Switch: não acha o PC, mas o celular conecta | O servidor pode ser uma versão antiga, sem as rotas do Switch. Atualize o `servidor.py`, feche o servidor e abra de novo. |
 | Switch: o app fecha sozinho ou trava | Pelo Álbum, os apps têm menos memória. Abra o hbmenu **segurando R ao iniciar um jogo** e tente de novo. |
 | "Aviso de Segurança" ao abrir o `.bat` | É normal em arquivo que veio de ZIP baixado. Clique em **Executar** (desmarque *Sempre perguntar* para não aparecer mais). |
@@ -255,7 +303,8 @@ Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (m
 | `iniciar_servidor.bat` | Cria o `.venv` na primeira vez e inicia o servidor. |
 | `configurar_login.py` / `.bat` | Cria o `oauth.json` (login das playlists) e avisa se o login vai vencer. |
 | `app-android/` | App Android (Java): abre a tela do servidor, guarda o IP do PC e mostra o Letras.com numa janela própria. |
-| `app-switch/` | App do Nintendo Switch (C++ com SDL2 e libnx). Só conversa com o `servidor.py`. |
+| `app-pc/` | SolarMusic (Electron). `main.js` cuida da janela, `player.js` roda dentro da página, `servidor.js` tem as mesmas rotas do `servidor.py` e `casca/` é a barra lateral com o painel de letra. |
+| `app-switch/` | App do Nintendo Switch (C++ com SDL2 e libnx). Conversa com o SolarMusic ou com o `servidor.py`. |
 | `letras_salvas.json` | Criado sozinho quando você salva uma letra. Fica só no seu PC (está no `.gitignore`). |
 
 - Mudou o `servidor.py`? É só reiniciar o servidor; **não precisa recompilar o app**.
@@ -267,6 +316,10 @@ Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (m
   gradle assembleDebug
   ```
   O APK sai em `app-android\app\build\outputs\apk\debug\app-debug.apk`.
+- **Rodar o SolarMusic pelo código**: baixe o [Electron](https://github.com/electron/electron/releases) 45.8.2 (`win32-x64.zip`),
+  extraia e rode `electron.exe <pasta app-pc>`. Não precisa de `npm install`.
+- **Gerar o instalador**: `app-pc/construir/construir.py` (o começo do arquivo diz quais ferramentas ele usa). Sai em `app-pc/dist`.
+- A página do celular fica no `servidor.py` e o tema em `temas/`. Mudou um deles? Rode `app-pc/gerar_pagina.py` para levar ao SolarMusic.
 - **Compilar o .NRO do Switch**: instale o [devkitPro](https://devkitpro.org/wiki/Getting_Started) com os pacotes
   `switch-dev`, `switch-sdl2` e `switch-sdl2_ttf`. No terminal do devkitPro (MSYS2), rode dentro de `app-switch`:
   ```

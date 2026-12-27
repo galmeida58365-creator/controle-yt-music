@@ -30,3 +30,8 @@ app-switch/build/
 *.nacp
 *.elf
 *.map
+
+# ===== App de PC =====
+*.lnk
+app-pc/node_modules/
+app-pc/dist/
