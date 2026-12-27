@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+<title>SolarMusic</title>
+<link rel="stylesheet" href="casca.css">
+</head>
+<body>
+<aside id="painel">
+<section id="v-letra" aria-label="Letra da música">
+  <header>
+    <div class="nomes"><h1 id="titulo">Letra</h1><p id="artista"></p></div>
+    <div class="tamanho" role="group" aria-label="Tamanho da letra">
+      <button id="menor" title="Diminuir a letra" aria-label="Diminuir a letra">A−</button>
+      <button id="maior" title="Aumentar a letra" aria-label="Aumentar a letra">A+</button>
+    </div>
+  </header>
+  <main id="letra" tabindex="0"></main>
+  <button id="voltar" hidden>Voltar para a parte atual</button>
+  <form id="editor" hidden>
+    <textarea id="campo" placeholder="Cole a letra aqui..." aria-label="Letra da música"></textarea>
+    <div class="acoes"><button type="submit" class="forte">Salvar</button><button type="button" id="cancelar">Cancelar</button><button type="button" id="apagar" hidden>Apagar</button></div>
+  </form>
+  <footer id="rodape"><span id="fonte"></span><div class="acoes"><button id="letras" hidden>Ver no Letras.com</button><button id="colar" hidden>Colar letra</button></div></footer>
+</section>
+<section id="v-celular" aria-label="Controlar pelo celular" hidden>
+  <header><div class="nomes"><h1>Controlar pelo celular</h1></div></header>
+  <div class="corpo">
+    <div id="qr"></div>
+    <div id="com-endereco">
+      <p class="centro">Aponte a câmera do celular para o código</p>
+      <p class="centro fraco">ou digite no navegador ou no app:</p>
+      <button id="endereco" title="Copiar o endereço"></button>
+      <ul>
+        <li>O celular precisa estar no <strong>mesmo Wi-Fi</strong> deste PC.</li>
+        <li>No <strong>Nintendo Switch</strong>, é só abrir o app: ele acha o PC sozinho.</li>
+        <li>Se não conectar, permita este app no Firewall do Windows.</li>
+      </ul>
+    </div>
+    <p id="erro-celular" class="aviso" hidden></p>
+  </div>
+</section>
+<section id="v-som" aria-label="Som" hidden>
+  <header><div class="nomes"><h1>Som</h1></div></header>
+  <div class="corpo">
+    <button class="opcao" data-op="eq" role="switch"><span><strong>Equalizador</strong><small>Escolha um estilo ou arraste as barras.</small></span><i></i></button>
+    <div id="eq">
+      <div id="estilos" class="chips" role="group" aria-label="Estilos do equalizador"></div>
+      <div id="bandas"></div>
+    </div>
+    <button class="opcao" data-op="nivelar" role="switch"><span><strong>Volume nivelado</strong><small>Deixa músicas baixas e altas num volume parecido.</small></span><i></i></button>
+    <button class="opcao" data-op="silencio" role="switch"><span><strong>Pular silêncios</strong><small>Passa rápido pelas partes sem som nenhum.</small></span><i></i></button>
+    <button class="opcao" data-op="visualizador" role="switch"><span><strong>Visualizador</strong><small>Barras que dançam em cima do player.</small></span><i></i></button>
+    <div class="campo-opcao"><label for="velocidade">Velocidade <output id="vel-valor"></output></label>
+      <input type="range" id="velocidade" min="0.5" max="2" step="0.05"><button id="vel-normal">Normal</button></div>
+  </div>
+</section>
+<section id="v-ajustes" aria-label="Ajustes" hidden>
+  <header><div class="nomes"><h1>Ajustes</h1></div></header>
+  <div class="corpo">
+    <h2>Dormir</h2>
+    <div class="chips" id="sono" role="group" aria-label="Parar a música depois de"><button data-sono="15">15 min</button><button data-sono="30">30 min</button><button data-sono="60">1 hora</button><button data-sono="fim">Fim da música</button><button data-sono="0" id="sono-nao">Cancelar</button></div>
+    <p id="sono-texto" class="fraco" aria-live="polite"></p>
+    <h2>Player</h2>
+    <button class="opcao" data-op="volumePreciso" role="switch"><span><strong>Volume na rodinha do mouse</strong><small>Em cima da barra do player, muda de 2 em 2. Com Shift, de 1 em 1.</small></span><i></i></button>
+    <button class="opcao" data-op="soMusica" role="switch"><span><strong>Preferir a versão só de música</strong><small>Quando o clipe tiver uma versão de áudio, toca ela. Gasta menos internet, e a letra acompanha melhor.</small></span><i></i></button>
+    <button class="opcao" data-op="pularNaoGostei" role="switch"><span><strong>Pular as que não gostei</strong><small>Passa direto pelas músicas marcadas com Não gostei.</small></span><i></i></button>
+    <button class="opcao" data-op="pararNoFim" role="switch"><span><strong>Parar no fim da fila</strong><small>Desliga a reprodução automática do YouTube Music.</small></span><i></i></button>
+    <div class="campo-opcao"><label for="qualidade">Qualidade do vídeo</label><select id="qualidade"><option value="auto">Automática</option><option value="hd1080">1080p</option><option value="hd720">720p</option><option value="large">480p</option><option value="medium">360p</option><option value="tiny">144p (economiza internet)</option></select></div>
+    <button id="janelinha" class="largo">Abrir o vídeo numa janelinha</button>
+    <h2>Visual</h2>
+    <button class="opcao" data-op="corAlbum" role="switch"><span><strong>Cor do álbum</strong><small>Os destaques mudam conforme a capa da música.</small></span><i></i></button>
+    <button class="opcao" data-op="relogio" role="switch"><span><strong>Relógio</strong><small>Mostra a hora na barra da direita.</small></span><i></i></button>
+    <h2>Windows</h2>
+    <button class="opcao" data-op="notificar" role="switch"><span><strong>Avisar a próxima música</strong><small>Mostra uma notificação quando a música troca e a janela não está na frente.</small></span><i></i></button>
+    <button class="opcao" id="o-bandeja" role="switch"><span><strong>Continuar tocando ao fechar</strong><small>O X esconde a janela, e o app fica no ícone perto do relógio. Para sair, clique nele com o botão direito.</small></span><i></i></button>
+    <button class="opcao" id="o-inicio" role="switch"><span><strong>Abrir junto com o Windows</strong><small>Começa escondido, só com o ícone. O celular e o Switch já conseguem controlar.</small></span><i></i></button>
+  </div>
+</section>
+</aside>
+<nav id="barra" aria-label="Atalhos">
+  <button id="b-letra" title="Letra" aria-label="Mostrar ou esconder a letra">
+    <svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span>Letra</span></button>
+  <button id="b-celular" title="Controlar pelo celular" aria-label="Mostrar ou esconder o QR code do celular">
+    <svg viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Celular</span></button>
+  <button id="b-som" title="Som" aria-label="Mostrar ou esconder o equalizador e as opções de som">
+    <svg viewBox="0 0 24 24"><path d="M6 3.5v6M6 15v5.5M12 3.5v9M12 18v2.5M18 3.5v3M18 12v8.5"/><circle cx="6" cy="12.2" r="2.6"/><circle cx="12" cy="15.2" r="2.6"/><circle cx="18" cy="9.2" r="2.6"/></svg><span>Som</span></button>
+  <button id="b-tema" title="Visual Neon" aria-label="Ligar ou desligar o visual Neon">
+    <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/></svg><span>Neon</span></button>
+  <time id="relogio" hidden></time>
+  <button id="b-ajustes" title="Ajustes" aria-label="Mostrar ou esconder os ajustes">
+    <svg viewBox="0 0 24 24"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="3"/><circle cx="10" cy="17" r="3"/></svg><span>Ajustes</span></button>
+</nav>
+<script src="casca.js"></script>
+</body>
+</html>
