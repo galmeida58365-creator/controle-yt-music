@@ -1,7 +1,7 @@
 {
   "name": "solarmusic",
   "productName": "SolarMusic",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "YouTube Music numa janela própria, com letra e controle pelo celular e pelo Nintendo Switch",
   "main": "main.js",
   "private": true

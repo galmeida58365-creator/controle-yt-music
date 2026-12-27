@@ -5,12 +5,14 @@ const fs = require('fs');
 const path = require('path');
 const { criarServidor, capa, Letras, letraSincronizada, ipDaRede } = require('./servidor');
 const { corDaCapa } = require('./cor');
+const { Discord } = require('./discord');
 const QRCode = require('./qrcode');
 const NIVEL_QR = require('./qrcode/QRErrorCorrectLevel');
 
 const INICIO = 'https://music.youtube.com/';
 const PORTA = Number(process.env.CONTROLE_PORTA) || 5000;
 const NOME = 'SolarMusic';
+const DISCORD_ID = '1586816140766748785';        // aplicativo SolarMusic no portal do Discord (é público, não é senha)
 const ler = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const PLAYER = ler('player.js') + ';\n' + ler('extras.js'), PAGINA = ler('pagina.html'), TEMA = ler('tema.css') + ler('neon-extra.css'), AJUSTES = ler('ajustes.css');
 const ICONE = path.join(__dirname, 'icone.ico');
@@ -60,7 +62,7 @@ const OPCOES = {
   nivelar: [false], silencio: [false], visualizador: [false], velocidade: [1, (v) => v >= 0.5 && v <= 2],
   volumePreciso: [true], soMusica: [false], pularNaoGostei: [false], pararNoFim: [false],
   qualidade: ['auto', (q) => ['auto', 'hd1080', 'hd720', 'large', 'medium', 'tiny'].includes(q)],
-  corAlbum: [false], relogio: [false], notificar: [false],
+  corAlbum: [false], relogio: [false], notificar: [false], discord: [false],
 };
 function valida(k, v) {
   const o = Object.hasOwn(OPCOES, k) && OPCOES[k];
@@ -255,8 +257,10 @@ async function acompanhar() {
 
 // ---------------------------------------------------------------- opções de som, player e visual
 
+const discord = new Discord(DISCORD_ID);
 let tentativa;
 async function aplicarOpcoes() {
+  discord.ligar(opcoes.discord);
   clearTimeout(tentativa);
   try { await extras('aplicar', opcoes); }
   catch { tentativa = setTimeout(aplicarOpcoes, 1500); }      // página ainda carregando
@@ -328,6 +332,7 @@ async function vigiar() {
     if (!primeira && !m.isPaused) notificar(m);
   }
   if (m.title) pintarCapa(m);
+  if (opcoes.discord) discord.mostrar(musicaAgora, opcoes.velocidade);
   botoesBarra();
   atualizarBandeja(m);
   if (dormir && (dormir.ate ? Date.now() >= dormir.ate : mudou && m.videoId !== dormir.fim)) {
@@ -465,6 +470,7 @@ else {
     else if (!argv.includes('--oculto')) mostrarJanela();
   });
   app.on('before-quit', () => { saindo = true; });
+  app.on('will-quit', () => discord.ligar(false));
   app.setAppUserModelId(app.isPackaged ? 'projetinhos.solarmusic' : process.execPath);      // dono das notificações
   app.whenReady().then(() => {
     session.defaultSession.setPermissionRequestHandler((_w, p, ok) => ok(p === 'fullscreen'));   // câmera, microfone, localização: não
@@ -474,7 +480,7 @@ else {
     criarJanela();
     criarBandeja();
     // testes automáticos, só rodando pelo código-fonte
-    if (process.env.CONTROLE_TESTE && !app.isPackaged) require(process.env.CONTROLE_TESTE)({ app, janela, site, player, extras, opcoes, mudarOpcao, programarSono, vigiar, config, mandar, carregarLetra, mostrarJanela, dadosCelular, ENTRADA, bandeja: () => bandeja });
+    if (process.env.CONTROLE_TESTE && !app.isPackaged) require(process.env.CONTROLE_TESTE)({ app, janela, site, player, extras, opcoes, mudarOpcao, programarSono, vigiar, discord, config, mandar, carregarLetra, mostrarJanela, dadosCelular, ENTRADA, bandeja: () => bandeja });
   });
   app.on('window-all-closed', () => app.quit());
 }
