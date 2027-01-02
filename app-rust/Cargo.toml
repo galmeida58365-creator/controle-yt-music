@@ -1,0 +1,31 @@
+[package]
+name = "solarmusic"
+version = "2.0.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "system_fonts"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["std"] }
+raw-window-handle = "0.6"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+tiny_http = { version = "0.12.4", default-features = false }
+tray-icon = { version = "0.29.0", default-features = false }
+ureq = { version = "3.6.1", default-features = false, features = ["native-tls", "json"] }
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_System_Registry", "Win32_System_ProcessStatus"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
