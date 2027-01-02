@@ -35,3 +35,7 @@ app-switch/build/
 *.lnk
 app-pc/node_modules/
 app-pc/dist/
+
+# ===== App em Rust =====
+app-rust/target/
+app-rust/dist/

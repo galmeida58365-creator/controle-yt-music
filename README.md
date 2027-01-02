@@ -18,7 +18,7 @@ Tem **dois jeitos** de usar no PC:
 | Playlists | Direto da sua conta | Precisa de uma chave no Google Cloud |
 | Letra | No PC, no celular e no Switch | No celular e no Switch |
 
-O app do celular e o do Switch são os mesmos nos dois. Só não dá para usar os dois jeitos **ao mesmo tempo**.
+O app do celular e o do Switch são os mesmos em todos. Só não dá para usar dois **ao mesmo tempo**.
 
 > Funciona só no **Windows**, com o celular (ou o Switch) e o PC **na mesma rede Wi-Fi**.
 > A música sempre toca no PC: o celular e o Switch são só o controle.
@@ -38,12 +38,27 @@ O YouTube Music numa janela própria, com:
 - **presença no Discord**, mostrando o que você está ouvindo;
 - **ícone perto do relógio**: fechar a janela não para a música.
 
+### Duas versões: escolha uma
+
+| | **SolarMusic Rust** (nova, mais leve) | **SolarMusic** (a primeira) |
+|---|---|---|
+| Instalador | 3 MB, `SolarMusic-Rust-Instalador` | 109 MB, `SolarMusic-Instalador` ([na v2.1](https://github.com/galmeida58365-creator/controle-yt-music/releases/tag/v2.1)) |
+| Memória em uso tocando¹ | cerca de 300 MB | cerca de 830 MB |
+| Telas | próprias, feitas em Rust | o site do YouTube Music |
+| Ainda não tem | aviso da próxima música, relógio, vídeo na janelinha, qualidade do vídeo e botões na barra de tarefas | |
+
+¹ Medido num PC só, com a mesma música, por menos de um minuto. O seu número pode ser outro.
+
+Nas duas, o som vem do site oficial do YouTube Music. Na versão em Rust, ele fica aberto escondido, no navegador que já vem no
+Windows (WebView2). As duas podem ficar instaladas, mas abra uma de cada vez. Na primeira vez, a versão em Rust já traz as letras que
+você salvou na outra.
+
 ### Instalar
 
-1. Baixe o **`SolarMusic-Instalador`** na aba **Releases** deste repositório e abra.
+1. Baixe o **`SolarMusic-Rust-Instalador`** na aba **Releases** deste repositório e abra.
    O Windows pode mostrar **"O Windows protegeu o computador"**, porque o instalador não tem assinatura paga.
    Se você baixou daqui, clique em **Mais informações → Executar assim mesmo**.
-2. Abra o SolarMusic e entre na sua conta do Google, como no site.
+2. Abra o SolarMusic e entre na sua conta do Google, como no site. Na versão em Rust, clique em **Entrar na conta**.
 3. Se o Windows perguntar do **Firewall**, clique em **Permitir**.
 4. Na barra da direita, clique em **Celular** e aponte a câmera para o QR code.
    A câmera abre o controle no navegador. No **app Android**, toque em **Escanear QR code**, e ele já conecta.
@@ -311,6 +326,7 @@ Para mudar as cores, edite as variáveis no topo do arquivo (seção **"CORES (m
 | `configurar_login.py` / `.bat` | Cria o `oauth.json` (login das playlists) e avisa se o login vai vencer. |
 | `app-android/` | App Android (Java): abre a tela do servidor, guarda o IP do PC e mostra o Letras.com numa janela própria. |
 | `app-pc/` | SolarMusic (Electron). `main.js` cuida da janela, `player.js` roda dentro da página, `servidor.js` tem as mesmas rotas do `servidor.py` e `casca/` é a barra lateral com o painel de letra. |
+| `app-rust/` | SolarMusic em Rust, com as telas em egui e o som pelo WebView2. Como compilar: [`app-rust/README.md`](app-rust/README.md). |
 | `app-switch/` | App do Nintendo Switch (C++ com SDL2 e libnx). Conversa com o SolarMusic ou com o `servidor.py`. |
 | `letras_salvas.json` | Criado sozinho quando você salva uma letra. Fica só no seu PC (está no `.gitignore`). |
 

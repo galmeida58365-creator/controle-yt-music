@@ -1,6 +1,6 @@
 # Política de Privacidade: Controle de Musica
 
-*Última atualização: 27 de dezembro de 2026*
+*Última atualização: 2 de janeiro de 2027*
 
 O **Controle de Musica** (projeto [controle-yt-music](https://github.com/galmeida58365-creator/controle-yt-music)) é um programa de código aberto que cada pessoa roda **no próprio computador** para controlar o YouTube Music Desktop pelo celular ou pelo Nintendo Switch. O **SolarMusic** é a versão em um programa só.
 
@@ -16,7 +16,7 @@ Quando você ativa a aba de playlists, o app pede permissão à sua conta Google
 
 ## SolarMusic (programa de PC)
 - Abre o site oficial do YouTube Music. O login é feito na página do próprio Google, e o programa **não vê nem guarda a sua senha**.
-- A sessão (cookies do site) fica **somente no seu computador**, na pasta `%APPDATA%\SolarMusic`, como em um navegador. O que o site do YouTube Music coleta segue a política do Google.
+- A sessão (cookies do site) fica **somente no seu computador**, na pasta `%APPDATA%\SolarMusic` (ou `%LOCALAPPDATA%\SolarMusicRust`, na versão em Rust), como em um navegador. O que o site do YouTube Music coleta segue a política do Google.
 - O controle pelo celular e pelo Switch funciona só na sua rede. Quem estiver no mesmo Wi-Fi e souber o endereço também consegue controlar a música e ver os nomes das suas playlists.
 - **Discord (desligado por padrão):** se você ligar, o nome da música, o artista, a capa, o tempo e um link da música vão para o Discord aberto no seu PC, e quem vê o seu perfil vê isso também. Desligou, sai do perfil.
 - O QR code só tem o endereço do seu PC na rede de casa. No app Android, quem lê o código é o leitor do Google, e o app não usa a câmera diretamente.
